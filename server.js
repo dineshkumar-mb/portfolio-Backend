@@ -52,16 +52,14 @@ app.use((req, res, next) => {
 
 // --- Nodemailer Setup ---
 const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 465,
-  secure: true, // Use SSL
+  host: process.env.SMTP_HOST || undefined,
+  port: process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT) : undefined,
+  service: process.env.SMTP_HOST ? undefined : (process.env.EMAIL_SERVICE || 'gmail'),
+  secure: process.env.SMTP_SECURE === 'true', // true for port 465, false for others
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS
-  },
-  connectionTimeout: 10000, // 10 seconds to connect
-  greetingTimeout: 10000,   // 10 seconds to greet
-  socketTimeout: 15000,     // 15 seconds socket inactivity timeout
+  }
 });
 
 transporter.verify((error, success) => {
