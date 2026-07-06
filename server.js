@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import sgMail from "@sendgrid/mail";
+import { Resend } from "resend";
 
 dotenv.config();
 
@@ -50,9 +50,8 @@ app.use((req, res, next) => {
   next();
 });
 
-// --- SendGrid Setup ---
-sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-console.log("✅ SendGrid configured successfully");
+// --- Resend Setup ---
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 // ✅ Contact API (POST)
 app.post("/send", async (req, res) => {
@@ -66,22 +65,28 @@ app.post("/send", async (req, res) => {
   }
 
   try {
-    const msg = {
-      to: process.env.RECEIVER_EMAIL || process.env.EMAIL_USER,
-      from: process.env.EMAIL_USER, // Must be verified in SendGrid
+    console.log(`📧 Attempting to send email via Resend from ${email}...`);
+
+    const { data, error } = await resend.emails.send({
+      from: 'onboarding@resend.dev', // Resend testing domain
+      to: process.env.RECEIVER_EMAIL || process.env.EMAIL_USER, // Must be your verified Resend email
       replyTo: email,
       subject: `Portfolio Contact - Message from ${name}`,
       text: `New message from your portfolio website:\n\nName: ${name}\nEmail: ${email}\n\nMessage:\n${message}`,
-    };
+    });
 
-    console.log(`📧 Attempting to send email via SendGrid from ${email}...`);
+    if (error) {
+      console.error("❌ Resend API Error:", error);
+      return res.status(502).json({
+        success: false,
+        error: "Failed to send email. " + error.message
+      });
+    }
 
-    await sgMail.send(msg);
-
-    console.log("✅ Email sent successfully");
+    console.log("✅ Email sent successfully via Resend");
     return res.status(200).json({ success: true, message: "Message sent successfully!" });
   } catch (error) {
-    console.error("❌ Email Error:", error);
+    console.error("❌ Unexpected Email Error:", error);
 
     return res.status(502).json({
       success: false,
