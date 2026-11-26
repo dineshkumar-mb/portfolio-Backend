@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { Resend } from "resend";
+import analyticsRoutes from "./routes/analyticsRoutes.js";
 
 dotenv.config();
 
@@ -10,6 +11,7 @@ const app = express();
 // --- CORS Configuration ---
 const allowedOrigins = [
   "*",
+  "https://dineshkumar-mb-devportfolio.vercel.app",
   "https://portfolio-five-chi-11.vercel.app",
   "https://dineshkumarfsdportfolio.netlify.app",
   "http://localhost:5173",
@@ -36,19 +38,22 @@ app.use(
       }
     },
     methods: ["GET", "POST", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-analytics-key"],
     credentials: true,
   })
 );
 
 app.options("*", cors());
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 
 // --- Request Logging ---
 app.use((req, res, next) => {
   console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
   next();
 });
+
+// --- Portfolio Visits & Engagement Analytics ---
+app.use("/api/analytics", analyticsRoutes);
 
 // --- Resend Setup ---
 const resend = new Resend(process.env.RESEND_API_KEY);
