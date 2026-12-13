@@ -1,3 +1,4 @@
+import { newConversion, markConversion, conversionSummary } from "./conversions.js";
 import express from "express";
 import crypto from "crypto";
 import fs from "fs";
@@ -136,6 +137,7 @@ router.post("/visit", (req, res) => {
     }
 
     store.recentVisits.unshift({
+      conversion: newConversion({ visitorId, sessionId }, store.recentActivities),
       visitorId,
       sessionId,
       isReturning: Boolean(isReturning),
@@ -183,6 +185,11 @@ router.post("/activity", (req, res) => {
 
   if (event) {
     incrementCount(store.eventCounts, event);
+  }
+
+  if (sessionId && (event === "resume_action" || event === "contact_form_submitted")) {
+    const visit = store.recentVisits.find(v => v.sessionId === sessionId && v.visitorId === visitorId);
+    markConversion(visit?.conversion, event, properties);
   }
 
   if (event === "section_viewed" && properties.section_id) {
@@ -263,6 +270,8 @@ router.get("/engagement", (req, res) => {
     countryCounts: store.countryCounts,
     pathCounts: store.pathCounts,
     dailyVisits: store.dailyVisits,
+    conversionSources: conversionSummary(store.recentVisits),
+    conversionWindow: MAX_RECENT_ITEMS,
     recentVisits: store.recentVisits.slice(0, 50),
     recentActivities: store.recentActivities.slice(0, 100),
   });
