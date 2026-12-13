@@ -60,18 +60,17 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 
 // ✅ Contact API (POST)
 app.post("/send", async (req, res) => {
-  const { name, email, message } = req.body ?? {};
-
-  if (!name || !email || !message) {
-    return res.status(400).json({
-      success: false,
-      error: "Missing required fields: name, email, and message are all required."
-    });
+  const field = value => typeof value === "string" ? value.trim() : "";
+  const name = field(req.body?.name);
+  const email = field(req.body?.email);
+  const message = field(req.body?.message);
+  if (name.length < 2 || name.length > 120 || /[\r\n]/.test(name) ||
+      email.length > 254 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) ||
+      message.length < 10 || message.length > 5000) {
+    return res.status(400).json({ success: false, error: "Please check your name, email address and message." });
   }
 
   try {
-    console.log(`📧 Attempting to send email via Resend from ${email}...`);
-
     const { data, error } = await resend.emails.send({
       from: 'onboarding@resend.dev', // Resend testing domain
       to: process.env.RECEIVER_EMAIL || process.env.EMAIL_USER, // Must be your verified Resend email
@@ -80,24 +79,20 @@ app.post("/send", async (req, res) => {
       text: `New message from your portfolio website:\n\nName: ${name}\nEmail: ${email}\n\nMessage:\n${message}`,
     });
 
-    if (error) {
-      console.error("❌ Resend API Error:", error);
-      return res.status(502).json({
-        success: false,
-        error: "Failed to send email. " + error.message
-      });
+    if (error || !data?.id) {
+      // Provider errors may contain the private mailbox address.
+      console.error("Email submission rejected", error?.name ?? "missing_message_id");
+    } else {
+      return res.status(200).json({ success: true, message: "Message sent successfully!" });
     }
-
-    console.log("✅ Email sent successfully via Resend");
-    return res.status(200).json({ success: true, message: "Message sent successfully!" });
   } catch (error) {
-    console.error("❌ Unexpected Email Error:", error);
-
-    return res.status(502).json({
-      success: false,
-      error: "Failed to send email. Please try again later."
-    });
+    console.error("Email submission failed", error.name);
   }
+
+  return res.status(502).json({
+    success: false,
+    error: "Unable to send your message. Please try again later."
+  });
 });
 
 // Root route for health checks
